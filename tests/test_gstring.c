@@ -741,6 +741,51 @@ START_TEST(test_gstring_append_printf)
 }
 END_TEST
 
+START_TEST(test_gstring_printf_standard_formats)
+{
+    GString *string = g_string_new("");
+
+    g_string_printf(string, "%+08d|%zu|%lld|%#x|%.*s|%%", 42,
+                    (size_t) 123, 1234567890123LL, 255u, 3, "abcdef");
+    ck_assert_str_eq(string->str, "+0000042|123|1234567890123|0xff|abc|%");
+    ck_assert_int_eq(string->len, strlen(string->str));
+    g_string_printf(string, "%.12f", 1.25);
+    ck_assert_str_eq(string->str, "1.250000000000");
+    g_string_free(string, true);
+}
+END_TEST
+
+START_TEST(test_gstring_printf_buffer_growth)
+{
+    GString *string = g_string_new("prefix:");
+    size_t initial_capacity = string->allocated_len;
+    char expected[256];
+    char *buffer;
+    size_t capacity;
+
+    snprintf(expected, sizeof(expected), "prefix:%.100f", 1.25);
+    g_string_append_printf(string, "%.100f", 1.25);
+    ck_assert_str_eq(string->str, expected);
+    ck_assert_int_eq(string->len, strlen(expected));
+    ck_assert(string->allocated_len > initial_capacity);
+
+    buffer = string->str;
+    capacity = string->allocated_len;
+    g_string_printf(string, "%s", "short");
+    ck_assert_ptr_eq(string->str, buffer);
+    ck_assert(string->allocated_len == capacity);
+    ck_assert_str_eq(string->str, "short");
+    ck_assert_int_eq(string->len, 5);
+    g_string_append_printf(string, "%c%s", 0, "tail");
+    ck_assert_int_eq(string->len, 10);
+    ck_assert_int_eq(memcmp(string->str, "short\0tail", 11), 0);
+    g_string_printf(string, "");
+    ck_assert_int_eq(string->len, 0);
+    ck_assert_str_eq(string->str, "");
+    g_string_free(string, true);
+}
+END_TEST
+
 START_TEST(test_gstring_equal)
 {
     GString *string1 = NULL;
@@ -823,6 +868,8 @@ Suite* gstring_suite(void)
     tcase_add_test(tc_core, test_gstring_printf_float);
     tcase_add_test(tc_core, test_gstring_printf_float_precision);
     tcase_add_test(tc_core, test_gstring_printf);
+    tcase_add_test(tc_core, test_gstring_printf_standard_formats);
+    tcase_add_test(tc_core, test_gstring_printf_buffer_growth);
 
     tcase_add_test(tc_core, test_gstring_append_printf);
 

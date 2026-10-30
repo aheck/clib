@@ -68,6 +68,7 @@ GString* g_string_overwrite_len(GString *string, size_t pos, const char *val, ss
 unsigned int g_string_replace(GString *string, const char *find, const char *replace, unsigned int limit);
 GString* g_string_erase(GString *string, ssize_t pos, ssize_t len);
 GString* g_string_truncate(GString *string, size_t len);
+/* Format strings and pointer arguments must not overlap string->str. */
 void g_string_vprintf(GString *string, const char *format, va_list args);
 void g_string_append_vprintf(GString *string, const char *format, va_list args);
 void g_string_printf(GString *string, const char *format, ...);
@@ -228,7 +229,7 @@ void _g_string_resize(GString *string, size_t requested_size)
         return;
     }
 
-    buf_size = requested_size * 2;
+    buf_size = requested_size <= SIZE_MAX / 2 ? requested_size * 2 : requested_size;
 
     new_buf = realloc(string->str, buf_size);
     if (new_buf == NULL) {
@@ -539,73 +540,43 @@ void g_string_vprintf(GString *string, const char *format, va_list args)
 
 void g_string_append_vprintf(GString *string, const char *format, va_list args)
 {
-    const char *c;
-    bool format_mode = false;
-    bool precision_mode = false;
-    int precision = -1;
-    int int_arg;
-    double double_arg;
-    char buf[20];
-    char format_buf[20];
-    char *cur;
+    va_list copy;
+    int required;
+    int written;
+    size_t available;
 
     if (format == NULL) {
         return;
     }
 
-    for (c = format; *c; c++) {
-        if (format_mode) {
-            if (*c == '%') {
-                g_string_append_c(string, '%');
-            } else if (*c == 'c') {
-                g_string_append_c(string, va_arg(args, int));
-            } else if (*c == 's') {
-                g_string_append(string, va_arg(args, char*));
-            } else if (*c == 'd') {
-                int_arg = va_arg(args, int);
-                _gstring_ltoa(int_arg, (char*) &buf, 10);
-                g_string_append(string, buf);
-            } else if (*c == 'f') {
-                double_arg = va_arg(args, double);
-                if (precision_mode) {
-                    snprintf(format_buf, sizeof(format_buf), "%%.%df", precision);
-                    snprintf(buf, sizeof(buf), format_buf, double_arg);
-                } else {
-                    snprintf(buf, sizeof(buf), "%f", double_arg);
-                }
-                g_string_append(string, buf);
-            } else if (*c == 'x' || *c == 'X') {
-                int_arg = va_arg(args, int);
-                _gstring_ltoa(int_arg, (char*) &buf, 16);
-                if (*c == 'x') {
-                    for (cur = (char*) &buf; *cur; cur++) {
-                        *cur = tolower(*cur);
-                    }
-                }
-                g_string_append(string, buf);
-            } else if (*c == '.') {
-                precision_mode = true;
-                continue;
-            } else if (precision_mode && isdigit(*c)) {
-                precision = *c - '0';
-                continue;
-            }
-
-            format_mode = false;
-            precision_mode = false;
-        } else if (*c != '%') {
-            g_string_append_c(string, *c);
-        } else {
-            format_mode = true;
-        }
+    va_copy(copy, args);
+    required = vsnprintf(NULL, 0, format, copy);
+    va_end(copy);
+    if (required < 0) {
+        return;
     }
+
+    if ((size_t) required > SIZE_MAX - string->len - 1) {
+        fprintf(stderr, "FATAL ERROR: g_string_append_vprintf: Size overflow");
+        exit(1);
+    }
+
+    _g_string_resize(string, string->len + (size_t) required + 1);
+    available = string->allocated_len - string->len;
+    va_copy(copy, args);
+    written = vsnprintf(string->str + string->len, available, format, copy);
+    va_end(copy);
+    if (written < 0 || (size_t) written >= available) {
+        string->str[string->len] = '\0';
+        return;
+    }
+
+    string->len += (size_t) written;
 }
 
 void g_string_printf(GString *string, const char *format, ...)
 {
     va_list args;
-
-    g_string_truncate(string, 0);
 
     va_start(args, format);
     g_string_vprintf(string, format, args);
