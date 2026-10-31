@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.15)
 
 if ("${CMAKE_BINARY_DIR}" STREQUAL "${CMAKE_SOURCE_DIR}")
   message(FATAL_ERROR "In-source builds are disabled.
@@ -19,7 +19,6 @@ else()
 endif()
 
 message(STATUS "Binary dir: ${CMAKE_BINARY_DIR}")
-set(CMAKE_MODULE_PATH ${CMAKE_BINARY_DIR})
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Debug")
@@ -56,7 +55,12 @@ else()
         FORCE)
 endif()
 
-find_package(check REQUIRED)
+# Sanitizer configurations use the Debug dependencies installed by Conan.
+foreach(config ASAN LSAN MSAN UBSAN)
+    set(CMAKE_MAP_IMPORTED_CONFIG_${config} Debug)
+endforeach()
+
+find_package(check CONFIG REQUIRED)
 enable_testing()
 
 add_subdirectory(tests)

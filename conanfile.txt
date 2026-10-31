@@ -2,8 +2,8 @@
 libcheck/0.15.2
 
 [generators]
-cmake_find_package
-cmake_paths
+CMakeDeps
+CMakeToolchain
 
 [options]
-libcheck:with_subunit=False
+libcheck/*:with_subunit=False

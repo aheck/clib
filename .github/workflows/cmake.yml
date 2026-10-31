@@ -39,36 +39,30 @@ jobs:
         echo github.event_name: ${{ github.event_name }}
 
     - name: Install dependencies
-      run: pip3 install conan==1.59
+      run: pip3 install "conan>=2,<3"
 
-    - name: Create build directory on Unix
-      if: ${{ !startsWith(matrix.config.name, 'Windows') }}
-      run: mkdir build
-
-    - name: Create build directory on Windows
-      if: startsWith(matrix.config.name, 'Windows')
-      run: md build
+    - name: Detect Conan profile
+      run: conan profile detect
 
     - name: Install Conan dependencies
-      working-directory: ./build
-      run: conan install .. --build=missing
+      run: conan install . --output-folder=build -s build_type=Debug --build=missing
 
     - name: Configure CMake Unix
       if: ${{ !startsWith(matrix.config.name, 'Windows') }}
       working-directory: ./build
       # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.
       # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type
-      run: cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=${{ matrix.config.build_type }}
+      run: cmake .. -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{ matrix.config.build_type }}
 
     - name: Configure CMake Windows
       if: startsWith(matrix.config.name, 'Windows')
       working-directory: ./build
-      run: cmake .. -G "Visual Studio 17" -DCMAKE_BUILD_TYPE=${{ matrix.config.build_type }}
+      run: cmake .. -G "Visual Studio 17 2022" -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{ matrix.config.build_type }}
 
     - name: Build on Unix
       if: ${{ !startsWith(matrix.config.name, 'Windows') }}
       working-directory: ./build
-      run: make
+      run: cmake --build .
 
     - name: Build on Windows
       if: startsWith(matrix.config.name, 'Windows')

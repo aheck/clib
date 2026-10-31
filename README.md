@@ -72,38 +72,38 @@ big problem, though.
 Since this library is header-only the only purpose of the build system is to
 build the tests.
 
-The tests can be built with the following commands on Linux and macOS:
+Install Conan 2 and CMake 3.20 or newer (for the CTest commands below). Create a Conan profile once (skip
+profile detection if you already have a configured default profile):
 
 ```bash
-mkdir build
-cd build
-conan install .. --build=missing
-cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug
-make
+python -m pip install "conan>=2,<3"
+conan profile detect
 ```
 
-And on Windows with Visual Studio 2022:
+Start with a fresh build directory when migrating from Conan 1; old generated
+files and CMake caches are not compatible with the new toolchain.
+
+Run these commands from the project root on Linux and macOS:
 
 ```bash
-md build
-cd build
-conan install .. --build=missing
-cmake .. -G "Visual Studio 17"
-cmake --build . --config Debug
+conan install . --output-folder=build/debug -s build_type=Debug --build=missing
+cmake -S . -B build/debug -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/debug
+ctest --test-dir build/debug --output-on-failure
 ```
 
-You can create a release build on Linux and macOS with:
+On Windows with Visual Studio 2022:
 
 ```bash
-cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
-make
+conan install . --output-folder=build/debug -s build_type=Debug --build=missing
+cmake -S . -B build/debug -G "Visual Studio 17 2022" -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake
+cmake --build build/debug --config Debug
+ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
-And on Windows with:
-
-```bash
-cmake --build . --config Release
-```
+For a Release build, use `build/release` instead of `build/debug`, and replace
+`Debug` with `Release` in the Conan, CMake and CTest commands above. Conan's
+build type must match the configuration being built.
 
 The following build types are supported (only on UNIX):
 
@@ -119,13 +119,22 @@ The following build types are supported (only on UNIX):
 For most development purposes it is best to create an address sanitizer build:
 
 ```bash
-cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=asan
+conan install . --output-folder=build/asan -s build_type=Debug --build=missing
+cmake -S . -B build/asan -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=asan
+cmake --build build/asan
+ctest --test-dir build/asan --output-on-failure
 ```
+
+Sanitizer configurations map to Conan Debug dependencies. Use `build_type=Debug`
+when installing dependencies for `asan`, `lsan`, `msan` or `ubsan`; the sanitizer
+flags apply to the project tests, not to the prebuilt dependencies.
 
 ### Asan on Windows
 
-MSVC supports only Asan at the moment. To build with it use the following command:
+MSVC supports only Asan at the moment. After configuring the Windows Debug
+build above, use:
 
 ```bash
-cmake --build . --config Asan
+cmake --build build/debug --config Asan
+ctest --test-dir build/debug -C Asan --output-on-failure
 ```
