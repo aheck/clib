@@ -96,7 +96,7 @@ On Windows with Visual Studio 2022:
 
 ```bash
 conan install . --output-folder=build/debug -s build_type=Debug --build=missing
-cmake -S . -B build/debug -G "Visual Studio 17 2022" -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake
+cmake -S . -B build/debug -G "Visual Studio 17 2022" "-DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake"
 cmake --build build/debug --config Debug
 ctest --test-dir build/debug -C Debug --output-on-failure
 ```
